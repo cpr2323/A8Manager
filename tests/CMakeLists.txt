@@ -32,6 +32,7 @@ target_link_libraries(A8ManagerRegressionTests PRIVATE
     juce::juce_recommended_warning_flags)
 
 add_test(NAME ParserCvRegression COMMAND A8ManagerRegressionTests --parser-cv)
+add_test(NAME WriterRegression COMMAND A8ManagerRegressionTests --writer)
 add_test(NAME StereoSplitRegression COMMAND A8ManagerRegressionTests --stereo-split)
 add_test(NAME SampleStagingRegression COMMAND A8ManagerRegressionTests --sample-staging)
-set_tests_properties(ParserCvRegression StereoSplitRegression SampleStagingRegression PROPERTIES TIMEOUT 60)
+set_tests_properties(ParserCvRegression WriterRegression StereoSplitRegression SampleStagingRegression PROPERTIES TIMEOUT 60)

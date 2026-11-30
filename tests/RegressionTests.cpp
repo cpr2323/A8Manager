@@ -56,6 +56,35 @@ namespace
         std::cout << "PASS: parser/CV (all scopes, 100 repeated parses, malformed CV, normalization)\n";
     }
 
+    void testWriterKeepsChannelsWithoutSamples ()
+    {
+        // the Assimil8or saves settings for channels that have no sample (factory presets use this), and writing the
+        // preset must keep them. channels at their default settings, and with no sample, are still left out
+        Assimil8orPreset parser;
+        parser.parse ({ "Preset 4 :", "  Name : Writer", "  Channel 1 :", "    Zone 1 :", "      Sample : a.wav",
+                        "  Channel 7 :", "    Pan : -1.00", "    PMSource : 10", "    PitchCV : 0A 0.50",
+                        "  Channel 8 :", "    ChannelMode : 2" });
+        require (parser.getParseErrorsVT ().getNumChildren () == 0, "The test preset did not parse cleanly");
+
+        const auto presetFile { juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("WriterRegression", ".yml") };
+        parser.write (presetFile, parser.getPresetVT ());
+        juce::StringArray writtenLines;
+        presetFile.readLines (writtenLines);
+        presetFile.deleteFile ();
+        const auto writtenText { writtenLines.joinIntoString ("\n") };
+        Assimil8orPreset readBack;
+        readBack.parse (juce::StringArray::fromLines (writtenText));
+        PresetProperties preset (readBack.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+        ChannelProperties seventh (preset.getChannelVT (6), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+        ChannelProperties eighth (preset.getChannelVT (7), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+        require (juce::exactlyEqual (seventh.getPan (), -1.0) && seventh.getPMSource () == 10, "Settings of a channel without a sample were not written");
+        require (seventh.getPitchCV () == CvInputAndAmount { "0A", 0.5 }, "The CV assignment of a channel without a sample was not written");
+        require (eighth.getChannelMode () == ChannelProperties::ChannelMode::stereoRight, "The channel mode of a channel without a sample was not written");
+        require (! writtenText.contains ("Channel 2 :") && ! writtenText.contains ("Channel 6 :"), "Channels at their defaults with no sample should not be written");
+        require (writtenText.indexOf ("Zone ") == writtenText.lastIndexOf ("Zone "), "Channels without samples should not get zones");
+        std::cout << "PASS: writer keeps the settings of channels without samples\n";
+    }
+
     struct StereoFixture
     {
         // JUCE generates a unique path in the system temporary directory.
@@ -444,10 +473,12 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --writer | --stereo-split | --sample-staging");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
+        else if (selection == "--writer")
+            testWriterKeepsChannelsWithoutSamples ();
         else if (selection == "--stereo-split")
             testStereoSplit ();
         else if (selection == "--sample-staging")
