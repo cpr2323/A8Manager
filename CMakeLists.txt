@@ -79,6 +79,8 @@ set(ASSIMIL8OR_FILES
     Source/Assimil8or/Assimil8orValidator.h
     Source/Assimil8or/FileTypeHelpers.cpp
     Source/Assimil8or/FileTypeHelpers.h
+    Source/Assimil8or/PresetArchive.cpp
+    Source/Assimil8or/PresetArchive.h
     Source/Assimil8or/PresetManagerProperties.cpp
     Source/Assimil8or/PresetManagerProperties.h)
 
