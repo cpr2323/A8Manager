@@ -127,6 +127,11 @@ void PresetProperties::setXfadeDWidth (double width, bool includeSelfCallback)
     setValue (width, XfadeDWidthPropertyId, includeSelfCallback);
 }
 
+void PresetProperties::setExtraLines (juce::String extraLines, bool includeSelfCallback)
+{
+    setValue (extraLines, ExtraLinesPropertyId, includeSelfCallback);
+}
+
 ////////////////////////////////////////////////////////////////////
 // get___
 ////////////////////////////////////////////////////////////////////
@@ -188,6 +193,11 @@ juce::String PresetProperties::getXfadeDCV ()
 double PresetProperties::getXfadeDWidth ()
 {
     return getValue<double> (XfadeDWidthPropertyId);
+}
+
+juce::String PresetProperties::getExtraLines ()
+{
+    return getValue<juce::String> (ExtraLinesPropertyId);
 }
 
 void PresetProperties::valueTreePropertyChanged (juce::ValueTree& vt, const juce::Identifier& property)

@@ -1,6 +1,7 @@
 #include "Assimil8or/Assimil8orPreset.h"
 #include "Assimil8or/Audio/AudioManager.h"
 #include "Assimil8or/Preset/ParameterPresetsSingleton.h"
+#include "Assimil8or/Preset/PresetHelpers.h"
 #include "oolib/Debug/DebugLog.h"
 #include <cmath>
 #include <iostream>
@@ -54,6 +55,74 @@ namespace
         PresetProperties cleanPreset (parser.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
         require (cleanPreset.getId () == 3 && cleanPreset.getName () == "Clean", "Parsing did not recover after malformed CV");
         std::cout << "PASS: parser/CV (all scopes, 100 repeated parses, malformed CV, normalization)\n";
+    }
+
+    void testExtraLines ()
+    {
+        // the extended firmware appends lines stock does not know to the end of a preset file. they are kept and
+        // written back as they were read. an unknown line anywhere else is still an error, and is not written
+        const auto fixtureFolder { juce::File (A8_TEST_DATA_DIR).getChildFile ("ExtendedFirmware") };
+        // the text the writer writes for a preset
+        auto getWrittenText = [] (Assimil8orPreset& writer, juce::ValueTree presetVT)
+        {
+            const auto presetFile { juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("ExtraLinesRegression", ".yml") };
+            writer.write (presetFile, presetVT);
+            const auto writtenText { presetFile.loadFileAsString () };
+            presetFile.deleteFile ();
+            return writtenText;
+        };
+        auto numFixtures { 0 };
+        for (const auto& entry : juce::RangedDirectoryIterator (fixtureFolder, false, "prst*.yml"))
+        {
+            const auto presetFile { entry.getFile () };
+            juce::StringArray fileLines;
+            presetFile.readLines (fileLines);
+            fileLines.removeEmptyStrings ();
+            // the stock lines end at the first line indented as a preset parameter that follows a channel
+            auto firstExtraLine { fileLines.indexOf ("  Channel 1 :") };
+            while (firstExtraLine < fileLines.size () && (! fileLines [firstExtraLine].startsWith ("  ") || fileLines [firstExtraLine].startsWith ("   ") || fileLines [firstExtraLine].startsWith ("  Channel ")))
+                ++firstExtraLine;
+            juce::StringArray expectedExtraLines;
+            for (auto lineIndex { firstExtraLine }; lineIndex < fileLines.size (); ++lineIndex)
+                expectedExtraLines.add (fileLines [lineIndex].trim ());
+            require (! expectedExtraLines.isEmpty (), presetFile.getFileName () + ": the fixture has no extra lines");
+
+            Assimil8orPreset parser;
+            parser.parse (fileLines);
+            require (parser.getParseErrorsVT ().getNumChildren () == 0, presetFile.getFileName () + ": extra lines at the end of a preset were reported as errors");
+            PresetProperties preset (parser.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+            require (preset.getExtraLines () == expectedExtraLines.joinIntoString ("\n"), presetFile.getFileName () + ": the extra lines were not kept as they were read");
+
+            const auto writtenText { getWrittenText (parser, parser.getPresetVT ()) };
+            require (writtenText == fileLines.joinIntoString ("\r\n"), presetFile.getFileName () + ": the file was not written back as it was read");
+
+            // the application loads a preset by copying it over the defaults, and saves the copy
+            PresetProperties copiedPreset;
+            PresetProperties::copyTreeProperties (ParameterPresetsSingleton::getInstance ()->getParameterPresetListProperties ().getParameterPreset (ParameterPresetListProperties::DefaultParameterPresetType),
+                                                  copiedPreset.getValueTree ());
+            PresetProperties::copyTreeProperties (parser.getPresetVT (), copiedPreset.getValueTree ());
+            require (PresetHelpers::areEntirePresetsEqual (parser.getPresetVT (), copiedPreset.getValueTree ()), presetFile.getFileName () + ": copying the preset lost its extra lines");
+            require (getWrittenText (parser, copiedPreset.getValueTree ()) == writtenText, presetFile.getFileName () + ": the copied preset is not written the same way");
+            copiedPreset.setExtraLines ("ExtrasFormat : 3", false);
+            require (! PresetHelpers::areEntirePresetsEqual (parser.getPresetVT (), copiedPreset.getValueTree ()), presetFile.getFileName () + ": a change to the extra lines was not seen");
+            ++numFixtures;
+        }
+        require (numFixtures >= 4, "expected at least 4 extended firmware fixtures, found " + juce::String (numFixtures));
+
+        Assimil8orPreset parser;
+        parser.parse ({ "Preset 1 :", "  Name : Middle", "  Fancy : 1", "  Channel 1 :", "    Zone 1 :", "      Sample : a.wav", "  EQ1 : 1 0 150 0 0 1000 0 0 10021 0 0" });
+        PresetProperties preset (parser.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+        require (parser.getParseErrorsVT ().getNumChildren () == 1 && parser.getParseErrorsVT ().getChild (0).getProperty ("description").toString () == "unknown parameter: Fancy",
+                 "an unknown line before known lines should be an error");
+        require (preset.getExtraLines () == "EQ1 : 1 0 150 0 0 1000 0 0 10021 0 0", "only the lines at the end should be kept");
+        require (! getWrittenText (parser, parser.getPresetVT ()).contains ("Fancy"), "an unknown line that is not at the end should not be written");
+
+        parser.parse ({ "Fancy : 1" });
+        require (parser.getParseErrorsVT ().getNumChildren () == 1 && preset.getExtraLines ().isEmpty (), "unknown lines outside a preset should be errors, and not kept");
+        parser.parse ({ "Preset 1 :", "  Name : Plain" });
+        require (parser.getParseErrorsVT ().getNumChildren () == 0 && ! parser.getPresetVT ().hasProperty (PresetProperties::ExtraLinesPropertyId),
+                 "a preset without extra lines should have none, after one that had them");
+        std::cout << "PASS: extra lines at the end of " << numFixtures << " presets are kept and written back\n";
     }
 
     struct StereoFixture
@@ -444,10 +513,12 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --extra-lines | --stereo-split | --sample-staging");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
+        else if (selection == "--extra-lines")
+            testExtraLines ();
         else if (selection == "--stereo-split")
             testStereoSplit ();
         else if (selection == "--sample-staging")

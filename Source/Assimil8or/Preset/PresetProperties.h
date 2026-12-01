@@ -31,6 +31,7 @@ public:
     void setXfadeCWidth (double width, bool includeSelfCallback);
     void setXfadeDCV (juce::String cvInput, bool includeSelfCallback);
     void setXfadeDWidth (double width, bool includeSelfCallback);
+    void setExtraLines (juce::String extraLines, bool includeSelfCallback);
 
     int getId ();
     juce::String getData2AsCV ();
@@ -44,6 +45,7 @@ public:
     double getXfadeCWidth ();
     juce::String getXfadeDCV ();
     double getXfadeDWidth ();
+    juce::String getExtraLines ();
 
     std::function<void (int id)> onIdChange;
     std::function<void (juce::String data2AsCv)> onData2AsCVChange;
@@ -74,6 +76,8 @@ public:
     static inline const juce::Identifier XfadeCWidthPropertyId { "xfadeCWidth" };
     static inline const juce::Identifier XfadeDCVPropertyId    { "xfadeDCV" };
     static inline const juce::Identifier XfadeDWidthPropertyId { "xfadeDWidth" };
+    // lines from the end of a preset file that are not stock parameters, kept as they were read so that they can be written back
+    static inline const juce::Identifier ExtraLinesPropertyId  { "extraLines" };
 
     void initValueTree ();
     void processValueTree () {}

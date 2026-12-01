@@ -137,6 +137,10 @@ void Assimil8orPreset::write (juce::File presetFile, juce::ValueTree presetPrope
         return true;
     });
 
+    // lines this parser does not know, kept from the end of the file it was read from (ie. extended firmware settings)
+    for (const auto& extraLine : juce::StringArray::fromLines (presetPropertiesToWrite.getExtraLines ()))
+        addLine (extraLine.isNotEmpty (), extraLine);
+
     // write data out to preset file
     const auto stringToWrite { lines.joinIntoString ("\r\n") };
     presetFile.replaceWithText (stringToWrite);
@@ -165,6 +169,23 @@ void Assimil8orPreset::parse (juce::StringArray presetLines)
     curChannelSection = {};
     zoneProperties = {};
     curZoneSection = {};
+
+    // unknown lines are held until we know whether they end the file. lines after the last known line of a preset are
+    // kept and written back (ie. the settings an extended firmware appends), any other unknown line is an error
+    juce::StringArray unknownLines;
+    auto addUnknownParameterErrors = [this, &unknownLines] ()
+    {
+        for (const auto& unknownLine : unknownLines)
+        {
+            const auto unknownParameterError { "unknown parameter: " + unknownLine.upToFirstOccurrenceOf (":", false, false).trim () };
+            LogParsing (unknownParameterError);
+            juce::ValueTree newParseError ("ParseError");
+            newParseError.setProperty ("type", "UnknownParameterError", nullptr);
+            newParseError.setProperty ("description", unknownParameterError, nullptr);
+            parseErrorList.addChild (newParseError, -1, nullptr);
+        }
+        unknownLines.clear ();
+    };
 
     for (const auto& presetLine : presetLines)
     {
@@ -198,6 +219,7 @@ void Assimil8orPreset::parse (juce::StringArray presetLines)
 
         if (auto actionMap { findActionMapContaining () }; actionMap != nullptr)
         {
+            addUnknownParameterErrors ();
             while (curActions != actionMap)
             {
                 jassert (! undoActionsStack.empty ());
@@ -214,14 +236,14 @@ void Assimil8orPreset::parse (juce::StringArray presetLines)
         }
         else
         {
-            const auto unknownParameterError { "unknown parameter: " + key };
-            LogParsing (unknownParameterError);
-            juce::ValueTree newParseError ("ParseError");
-            newParseError.setProperty ("type", "UnknownParameterError", nullptr);
-            newParseError.setProperty ("description", unknownParameterError, nullptr);
-            parseErrorList.addChild (newParseError, -1, nullptr);
+            unknownLines.add (presetLine.trim ());
         }
     }
+
+    if (! curPresetSection.isValid ())
+        addUnknownParameterErrors ();
+    else if (! unknownLines.isEmpty ())
+        presetProperties.setExtraLines (unknownLines.joinIntoString ("\n"), false);
     LogParsing ("Assimil8orPreset::parse - exit");
 }
 

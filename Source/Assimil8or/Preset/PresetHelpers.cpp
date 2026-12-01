@@ -87,7 +87,8 @@ namespace PresetHelpers
                 presetPropertiesOne.getXfadeCCV () == presetPropertiesTwo.getXfadeCCV () &&
                 juce::exactlyEqual (presetPropertiesOne.getXfadeCWidth (), presetPropertiesTwo.getXfadeCWidth ()) &&
                 presetPropertiesOne.getXfadeDCV () == presetPropertiesTwo.getXfadeDCV () &&
-                juce::exactlyEqual (presetPropertiesOne.getXfadeDWidth (), presetPropertiesTwo.getXfadeDWidth ());
+                juce::exactlyEqual (presetPropertiesOne.getXfadeDWidth (), presetPropertiesTwo.getXfadeDWidth ()) &&
+                presetPropertiesOne.getExtraLines () == presetPropertiesTwo.getExtraLines ();
     }
 
     bool areChannelsEqual (juce::ValueTree channelOneVT, juce::ValueTree channelTwoVT)

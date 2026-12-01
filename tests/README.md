@@ -22,8 +22,8 @@ such as Visual Studio. Tests are disabled by default; normal application builds
 are unchanged. The probes were verified on macOS and Windows (Visual Studio); Linux
 has not been verified. They do not open an application window or audio device.
 
-CTest registers three tests, each with a 60-second timeout. Use `ctest --test-dir
-cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` /
+CTest registers four tests, each with a 60-second timeout. Use `ctest --test-dir
+cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` / `-R ExtraLinesRegression` /
 `-R StereoSplitRegression` / `-R SampleStagingRegression` to select one test. Failed checks return a nonzero exit
 code, including in Release builds.
 
@@ -33,6 +33,10 @@ code, including in Release builds.
   transition. Checks `CV A` to `0A` normalization for Zones CV, `CV B` to `0B`
   normalization in CV/amount formatting, a missing CV/amount delimiter, and error
   reset/recovery on the next parse.
+- **ExtraLinesRegression:** reads the presets in `test_data/ExtendedFirmware`, which
+  end with lines an extended firmware appends. Checks that those lines are kept and
+  written back exactly, that a loaded and copied preset keeps them, and that an
+  unknown line anywhere else is still an error and is not written.
 - **StereoSplitRegression:** generates 16-bit and 24-bit, 48 kHz stereo WAVs with
   different left/right signals and 8,193 samples per channel, then calls
   `AudioManager::splitStereoIntoTwoMono()`. Checks both mono outputs' channel
