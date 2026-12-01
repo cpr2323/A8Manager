@@ -1,0 +1,12 @@
+Preset 3 :
+  Name : Ext Format 1
+  Channel 1 :
+    Zone 1 :
+      Sample : 1.wav
+  Channel 2 :
+    Zone 1 :
+      Sample : 2.wav
+  EQ1 : 1 0 150 30 0 1000 0 0 10021 0 0
+  FILT2 : 1 440 30 50
+  Grain : 2 800 400 20 0 0 25 50 100 0 0 0
+  GrainCV : 3 40 -4 100 -4 100 -4 100 -4 100 -4 100 -4 100 -4 100

@@ -1,0 +1,9 @@
+Preset 2 :
+  Name : Ext Format 2
+  Channel 1 :
+    Zone 1 :
+      Sample : 1.wav
+  ExtrasFormat : 2
+  EQ1 : 1 0 150 0 0 1000 0 0 10021 0 0
+  FILT1 : 2 2505 20 50
+  Grain1 : 1 600 400 20 0 0 0 50 100 100 0 0

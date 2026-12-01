@@ -1,0 +1,10 @@
+Preset 4 :
+  Name : Ext Odd Lines
+  Channel 1 :
+    Zone 1 :
+      Sample : 1.wav
+  ExtrasFormat : 3
+  EQ1 : 1 0 61.43 30 0 1000 0 0 10021 0 0
+  EQ2 : 1 0 150 30 0 1000 0 0 10021 0
+  FILT9 : 1 1000 0 50
+  Fancy1 : 3
