@@ -95,7 +95,9 @@ set(ASSIMIL8OR_AUDIO_FILES
 
 set(ASSIMIL8OR_FIXER_FILES
     Source/Assimil8or/Fixer/FixerEntryProperties.cpp
-    Source/Assimil8or/Fixer/FixerEntryProperties.h)
+    Source/Assimil8or/Fixer/FixerEntryProperties.h
+    Source/Assimil8or/Fixer/FixerHelpers.cpp
+    Source/Assimil8or/Fixer/FixerHelpers.h)
 
 set(ASSIMIL8OR_MIDISETUP_FILES
     Source/Assimil8or/MidiSetup/MidiSetupFile.cpp
