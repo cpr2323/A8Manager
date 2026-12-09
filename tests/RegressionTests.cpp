@@ -56,6 +56,33 @@ namespace
         std::cout << "PASS: parser/CV (all scopes, 100 repeated parses, malformed CV, normalization)\n";
     }
 
+    void testRenumberPresetFile ()
+    {
+        // moving a preset renames its file. the number in its first line is set to the one in its new name, and the rest of
+        // the file, whatever it holds, stays as it is
+        const auto folder { juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("RenumberRegression", "") };
+        require (folder.createDirectory ().wasOk (), "Could not create the test folder");
+        const juce::ScopeGuard removeFolder { [folder] () { folder.deleteRecursively (); } };
+
+        const auto presetFile { folder.getChildFile ("prst012.yml") };
+        const juce::String body { "\r\n  Name : Moved\r\n  Unknown : kept as it is\r\n  Channel 1 :\r\n    Pitch : 1.5" };
+        require (presetFile.replaceWithText ("Preset 3 :" + body), "Could not write the test preset");
+        require (Assimil8orPreset::renumber (presetFile) && presetFile.loadFileAsString () == "Preset 12 :" + body, "The preset's number was not set from its file name");
+        require (Assimil8orPreset::renumber (presetFile) && presetFile.loadFileAsString () == "Preset 12 :" + body, "A preset that already has its number should be left as it is");
+
+        const auto lineFeedFile { folder.getChildFile ("prst007.yml") };
+        require (lineFeedFile.replaceWithText ("Preset 1 :\n  Name : LF\n", false, false, nullptr), "Could not write the test preset");
+        require (Assimil8orPreset::renumber (lineFeedFile) && lineFeedFile.loadFileAsString () == "Preset 7 :\n  Name : LF\n", "The file's line endings should be kept");
+
+        const auto notAPreset { folder.getChildFile ("prst009.yml") };
+        require (notAPreset.replaceWithText ("Name : nothing\r\nPreset 2 :"), "Could not write the test file");
+        require (! Assimil8orPreset::renumber (notAPreset) && notAPreset.loadFileAsString () == "Name : nothing\r\nPreset 2 :", "A file that does not start with a preset line should be left alone");
+        const auto badName { folder.getChildFile ("preset.yml") };
+        require (badName.replaceWithText ("Preset 2 :"), "Could not write the test file");
+        require (! Assimil8orPreset::renumber (badName) && badName.loadFileAsString () == "Preset 2 :", "A file without a preset number in its name should be left alone");
+        std::cout << "PASS: a moved preset file gets the number of its new name, and nothing else changes\n";
+    }
+
     struct StereoFixture
     {
         // JUCE generates a unique path in the system temporary directory.
@@ -444,10 +471,12 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --renumber | --stereo-split | --sample-staging");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
+        else if (selection == "--renumber")
+            testRenumberPresetFile ();
         else if (selection == "--stereo-split")
             testStereoSplit ();
         else if (selection == "--sample-staging")

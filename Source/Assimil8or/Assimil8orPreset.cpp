@@ -147,6 +147,26 @@ void Assimil8orPreset::write (juce::File presetFile)
     write (presetFile, presetProperties.getValueTree ());
 }
 
+bool Assimil8orPreset::renumber (juce::File presetFile)
+{
+    const auto presetNumber { FileTypeHelpers::getPresetNumberFromName (presetFile) };
+    if (! FileTypeHelpers::isPresetFile (presetFile) || presetNumber == FileTypeHelpers::kBadPresetNumber)
+        return false;
+
+    // only the first line changes, so that whatever the rest of the file holds is kept, and its line endings with it
+    const auto fileText { presetFile.loadFileAsString () };
+    const auto firstLineLength { fileText.indexOfAnyOf ("\r\n") < 0 ? fileText.length () : fileText.indexOfAnyOf ("\r\n") };
+    const auto firstLine { fileText.substring (0, firstLineLength) };
+    const auto presetLineNumber { firstLine.trim ().fromFirstOccurrenceOf (Section::PresetId + " ", false, false).upToFirstOccurrenceOf (":", false, false).trim () };
+    if (! firstLine.trim ().startsWith (Section::PresetId + " ") || ! firstLine.trim ().endsWith (":") || ! presetLineNumber.containsOnly ("0123456789") || presetLineNumber.isEmpty ())
+        return false;
+
+    const auto newFirstLine { Section::PresetId + " " + juce::String (presetNumber) + " :" };
+    if (firstLine == newFirstLine)
+        return true;
+    return presetFile.replaceWithText (newFirstLine + fileText.substring (firstLineLength), false, false, nullptr);
+}
+
 void Assimil8orPreset::parse (juce::StringArray presetLines)
 {
     LogParsing ("Assimil8orPreset::parse - enter");
