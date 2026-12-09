@@ -376,35 +376,31 @@ void Assimil8orValidatorComponent::rename (juce::File file, int maxLength)
     renameDialog = options.launchAsync ();
 }
 
-void Assimil8orValidatorComponent::autoRename (juce::File fileToRename, bool doRescan)
+void Assimil8orValidatorComponent::autoRename (juce::File fileToRename)
 {
-    const auto kMaxFileNameLength { 47 };
-    if (fileToRename.moveFileTo (FixerHelpers::getAutoRenamedFile (fileToRename, kMaxFileNameLength)) != true)
-    {
-        // TODO report error
-    }
-
-    if (doRescan)
-        directoryDataProperties.triggerStartScan (false);
+    // a sample's presets are given its new name
+    if (const auto error { FixerHelpers::autoRename (fileToRename) }; error.isNotEmpty ())
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Rename Failed", error, {}, nullptr, juce::ModalCallbackFunction::create ([] (int) {}));
+    directoryDataProperties.triggerStartScan (false);
 }
 
 void Assimil8orValidatorComponent::autoRenameAll ()
 {
-    ValueTreeHelpers::forEachChildOfType (validatorResultsQuickLookupList [0].getParent (), ValidatorResultProperties::ValidatorResultTypeId, [this] (juce::ValueTree vrpVT)
+    std::vector<juce::File> filesToRename;
+    ValueTreeHelpers::forEachChildOfType (validatorResultsQuickLookupList [0].getParent (), ValidatorResultProperties::ValidatorResultTypeId, [&filesToRename] (juce::ValueTree vrpVT)
     {
         ValidatorResultProperties validatorResultProperties (vrpVT, ValidatorResultProperties::WrapperType::client, ValidatorResultProperties::EnableCallbacks::no);
-        validatorResultProperties.forEachFixerEntry ([this] (juce::ValueTree fixerEntryVT)
+        validatorResultProperties.forEachFixerEntry ([&filesToRename] (juce::ValueTree fixerEntryVT)
         {
             FixerEntryProperties fixerEntryProperties (fixerEntryVT, FixerEntryProperties::WrapperType::client, FixerEntryProperties::EnableCallbacks::no);
             if (fixerEntryProperties.getType () == FixerEntryProperties::FixerTypeRenameFile || fixerEntryProperties.getType () == FixerEntryProperties::FixerTypeRenameFolder)
-            {
-                auto file { juce::File (fixerEntryProperties.getFileName ()) };
-                autoRename (file, false);
-            }
+                filesToRename.emplace_back (fixerEntryProperties.getFileName ());
             return true;
         });
         return true;
     });
+    if (const auto errors { FixerHelpers::autoRename (filesToRename) }; ! errors.isEmpty ())
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Rename Failed", errors.joinIntoString ("\n"), {}, nullptr, juce::ModalCallbackFunction::create ([] (int) {}));
     directoryDataProperties.triggerStartScan (false);
 }
 
@@ -597,7 +593,7 @@ void Assimil8orValidatorComponent::cellClicked (int rowNumber, int columnId, con
                 auto file { juce::File (fixerEntryProperties.getFileName ()) };
                 pm.addItem (file.getParentDirectory ().getFileName () + file.getSeparatorString () + file.getFileName (), false, false, {});
                 pm.addItem ("Rename", true, false, [this, fileName = fixerEntryProperties.getFileName ()] () { rename (fileName, kMaxFileNameLength); });
-                pm.addItem ("Auto Rename", true, false, [this, fileName = fixerEntryProperties.getFileName ()] () { autoRename (juce::File (fileName), true); });
+                pm.addItem ("Auto Rename", true, false, [this, fileName = fixerEntryProperties.getFileName ()] () { autoRename (juce::File (fileName)); });
                 pm.showMenuAsync ({}, [] (int) {});
             }
             else if (fixerEntryProperties.getType () == FixerEntryProperties::FixerTypeRenameFolder)

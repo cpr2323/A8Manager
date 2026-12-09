@@ -22,10 +22,10 @@ such as Visual Studio. Tests are disabled by default; normal application builds
 are unchanged. The probes were verified on macOS and Windows (Visual Studio); Linux
 has not been verified. They do not open an application window or audio device.
 
-CTest registers three tests, each with a 60-second timeout. Use `ctest --test-dir
+CTest registers four tests, each with a 60-second timeout. Use `ctest --test-dir
 cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` /
-`-R StereoSplitRegression` / `-R SampleStagingRegression` to select one test. Failed checks return a nonzero exit
-code, including in Release builds.
+`-R StereoSplitRegression` / `-R SampleStagingRegression` / `-R ValidatorRenameRegression`
+to select one test. Failed checks return a nonzero exit code, including in Release builds.
 
 - **ParserCvRegression:** unknown parameters at global, preset, channel, and zone
   scopes produce diagnostics without losing the scope of subsequent known
@@ -58,3 +58,12 @@ uncopied. Merely checking output file existence and length would miss it.
   when its path is spelled with different case. These cases caught source files being
   deleted and in-place conversions being truncated in the logic that
   `EditManager::assignSamples()` used before.
+- **ValidatorRenameRegression:** calls `FixerHelpers::autoRename()`, which the
+  validator window's Auto Rename and Auto Rename All use, on a folder with a name
+  longer than 31 characters and a sample in it with a name longer than 47, used by
+  zones of two presets. The folder is listed first, as the validator may list it.
+  Checks that the folder's new name has at most 31 characters, that the sample is
+  renamed inside the renamed folder, and that the presets' zones use the new name
+  while their other zones are unchanged. Then checks that
+  `FixerHelpers::renameSample()` renames nothing, and leaves the preset as it was,
+  when a preset that uses the sample has lines that can not be read.

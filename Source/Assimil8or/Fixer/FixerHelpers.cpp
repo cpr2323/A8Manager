@@ -1,9 +1,117 @@
 #include "FixerHelpers.h"
+#include "../Assimil8orPreset.h"
+#include "../FileTypeHelpers.h"
+#include "../Preset/PresetProperties.h"
 
 const auto kValidFileSystemCharacters { juce::String (" !#$%&'()+,-.0123456789;=@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_`{}~abcdefghijklmnopqrstuvwxyz") };
 
 namespace FixerHelpers
 {
+    juce::Array<juce::File> findPresetFiles (juce::File folder)
+    {
+        juce::Array<juce::File> presetFiles;
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFiles))
+            if (FileTypeHelpers::isPresetFile (entry.getFile ()))
+                presetFiles.add (entry.getFile ());
+
+        std::sort (presetFiles.begin (), presetFiles.end (), [] (const juce::File& first, const juce::File& second)
+        {
+            const auto firstNumber { FileTypeHelpers::getPresetNumberFromName (first) };
+            const auto secondNumber { FileTypeHelpers::getPresetNumberFromName (second) };
+            if (firstNumber != secondNumber)
+                return firstNumber < secondNumber;
+            return first.getFileName () < second.getFileName ();
+        });
+        return presetFiles;
+    }
+
+    std::vector<SampleReference> findSampleReferences (juce::File folder, const juce::String& sampleName)
+    {
+        std::vector<SampleReference> references;
+        for (const auto& presetFile : findPresetFiles (folder))
+        {
+            juce::StringArray fileContents;
+            presetFile.readLines (fileContents);
+            Assimil8orPreset assimil8orPreset;
+            assimil8orPreset.parse (fileContents);
+
+            SampleReference reference;
+            reference.presetFile = presetFile;
+            reference.presetVT = assimil8orPreset.getPresetVT ().createCopy ();
+            reference.hasParseErrors = assimil8orPreset.getParseErrorsVT ().getNumChildren () > 0;
+            PresetProperties presetProperties (reference.presetVT, PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+            presetProperties.forEachChannel ([&reference, &sampleName] (juce::ValueTree channelVT, int channelIndex)
+            {
+                ChannelProperties channelProperties (channelVT, ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+                channelProperties.forEachZone ([&reference, &sampleName, channelIndex] (juce::ValueTree zoneVT, int zoneIndex)
+                {
+                    if (ZoneProperties (zoneVT, ZoneProperties::WrapperType::client, ZoneProperties::EnableCallbacks::no).getSample () == sampleName)
+                        reference.zones.emplace_back (channelIndex, zoneIndex);
+                    return true;
+                });
+                return true;
+            });
+            if (! reference.zones.empty ())
+                references.push_back (reference);
+        }
+        return references;
+    }
+
+    juce::String renameSample (juce::File sampleFile, juce::File newFile)
+    {
+        // check the presets can be saved before anything is renamed
+        const auto references { findSampleReferences (sampleFile.getParentDirectory (), sampleFile.getFileName ()) };
+        for (const auto& reference : references)
+            if (reference.hasParseErrors)
+                return "'" + reference.presetFile.getFileName () + "' uses '" + sampleFile.getFileName () + "', but has lines that could not be read, which saving it would lose";
+
+        if (! sampleFile.moveFileTo (newFile))
+            return "Unable to rename '" + sampleFile.getFileName () + "' to '" + newFile.getFileName () + "'";
+
+        for (const auto& reference : references)
+        {
+            PresetProperties presetProperties (reference.presetVT, PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+            for (const auto& [channelIndex, zoneIndex] : reference.zones)
+            {
+                ChannelProperties channelProperties (presetProperties.getChannelVT (channelIndex), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+                ZoneProperties (channelProperties.getZoneVT (zoneIndex), ZoneProperties::WrapperType::client, ZoneProperties::EnableCallbacks::no).setSample (newFile.getFileName (), false);
+            }
+            Assimil8orPreset assimil8orPreset;
+            assimil8orPreset.write (reference.presetFile, reference.presetVT);
+        }
+        return {};
+    }
+
+    juce::String autoRename (juce::File fileToRename)
+    {
+        const auto kMaxFileNameLength { 47 };
+        const auto kMaxFolderNameLength { 31 };
+        if (! fileToRename.isDirectory ())
+            return renameSample (fileToRename, getAutoRenamedFile (fileToRename, kMaxFileNameLength));
+
+        const auto newFolder { getAutoRenamedFile (fileToRename, kMaxFolderNameLength) };
+        if (! fileToRename.moveFileTo (newFolder))
+            return "Unable to rename '" + fileToRename.getFileName () + "' to '" + newFolder.getFileName () + "'";
+        return {};
+    }
+
+    juce::StringArray autoRename (std::vector<juce::File> filesToRename)
+    {
+        std::stable_sort (filesToRename.begin (), filesToRename.end (), isRenamedBefore);
+        juce::StringArray errors;
+        for (const auto& file : filesToRename)
+            if (const auto error { autoRename (file) }; error.isNotEmpty ())
+                errors.add (error);
+        return errors;
+    }
+
+    bool isRenamedBefore (const juce::File& first, const juce::File& second)
+    {
+        if (first.isDirectory () != second.isDirectory ())
+            return ! first.isDirectory ();
+        return first.getFullPathName ().length () > second.getFullPathName ().length ();
+    }
+
     juce::File getAutoRenamedFile (juce::File fileToRename, int maxNameLength)
     {
         auto getNewFile = [&fileToRename] (juce::String newName)

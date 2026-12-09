@@ -48,7 +48,7 @@ private:
     int convertCount { 0 };
     int missingFileCount { 0 };
 
-    void autoRename (juce::File fileToRename, bool doRescan);
+    void autoRename (juce::File fileToRename);
     void autoConvertAll ();
     void autoLocateAll ();
     void autoRenameAll ();

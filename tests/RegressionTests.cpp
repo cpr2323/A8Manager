@@ -1,5 +1,6 @@
 #include "Assimil8or/Assimil8orPreset.h"
 #include "Assimil8or/Audio/AudioManager.h"
+#include "Assimil8or/Fixer/FixerHelpers.h"
 #include "Assimil8or/Preset/ParameterPresetsSingleton.h"
 #include "oolib/Debug/DebugLog.h"
 #include <cmath>
@@ -436,6 +437,50 @@ namespace
         }
         require (failures == 0, juce::String (failures) + " sample staging test(s) failed");
     }
+
+    void testValidatorRename ()
+    {
+        // the validator window's automatic rename: the presets that use a renamed sample get its new name, a folder's name
+        // is shortened to 31 characters, and a folder is renamed after the files in it
+        const auto root { juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("A8ManagerValidatorRename", "") };
+        const auto folder { root.getChildFile ("A folder with a name longer than thirty one characters") };
+        require (folder.createDirectory (), "could not create the test folder");
+        struct RemoveRoot { juce::File root; ~RemoveRoot () { root.deleteRecursively (); } } removeRoot { root };
+
+        const juce::String longSampleName { "a sample with a name longer than forty seven characters.wav" };
+        const auto longSample { folder.getChildFile (longSampleName) };
+        require (longSample.replaceWithText ("not read by the rename") && folder.getChildFile ("other.wav").replaceWithText ("other"), "could not create the samples");
+        require (folder.getChildFile ("prst001.yml").replaceWithText ("Preset 1 :\n  Name : One\n  Channel 1 :\n    Zone 1 :\n      Sample : " + longSampleName + "\n"), "could not write prst001.yml");
+        require (folder.getChildFile ("prst002.yml").replaceWithText ("Preset 2 :\n  Name : Two\n  Channel 1 :\n    Zone 1 :\n      Sample : other.wav\n"
+                                                                      "  Channel 3 :\n    Zone 1 :\n      Sample : other.wav\n    Zone 2 :\n      Sample : " + longSampleName + "\n"), "could not write prst002.yml");
+        require (FixerHelpers::findSampleReferences (folder, longSampleName).size () == 2, "both presets should use the long sample");
+
+        // the folder first, as the validator lists it
+        const auto errors { FixerHelpers::autoRename (std::vector<juce::File> { folder, longSample }) };
+        require (errors.isEmpty (), "the renames should work: " + errors.joinIntoString ("; "));
+        juce::File newFolder;
+        for (const auto& entry : juce::RangedDirectoryIterator (root, false, "*", juce::File::findDirectories))
+            newFolder = entry.getFile ();
+        require (! folder.exists () && newFolder.getFileName ().length () <= 31, "a folder's name should be at most 31 characters, not '" + newFolder.getFileName () + "'");
+        juce::File newSample;
+        for (const auto& entry : juce::RangedDirectoryIterator (newFolder, false, "a*.wav", juce::File::findFiles))
+            newSample = entry.getFile ();
+        require (newSample.existsAsFile () && newSample.getFileName ().length () <= 47, "the sample should be renamed, in the renamed folder");
+
+        const auto references { FixerHelpers::findSampleReferences (newFolder, newSample.getFileName ()) };
+        require (FixerHelpers::findSampleReferences (newFolder, longSampleName).empty (), "no preset should use the old name");
+        require (references.size () == 2 && references [0].zones == std::vector<std::pair<int, int>> { { 0, 0 } } && references [1].zones == std::vector<std::pair<int, int>> { { 2, 1 } },
+                 "the zones that used the sample should use the new name");
+        require (FixerHelpers::findSampleReferences (newFolder, "other.wav").size () == 1 && ! references [1].hasParseErrors, "the other zones should be as they were");
+
+        // a preset with lines that can not be read is not saved, so the sample is not renamed
+        const auto badPreset { newFolder.getChildFile ("prst001.yml") };
+        require (badPreset.replaceWithText (badPreset.loadFileAsString ().replace ("Channel 1 :", "Channel 1 :\n    NotAParameter : 1")), "could not edit prst001.yml");
+        const auto badPresetText { badPreset.loadFileAsString () };
+        require (FixerHelpers::renameSample (newSample, newFolder.getChildFile ("short.wav")).isNotEmpty (), "a rename should be refused when a preset using the sample has parse errors");
+        require (newSample.existsAsFile () && badPreset.loadFileAsString () == badPresetText, "nothing should change when the rename is refused");
+        std::cout << "PASS: the validator's rename updates presets, limits folders to 31 characters, and renames folders last\n";
+    }
 }
 
 int main (int argc, char** argv)
@@ -444,7 +489,7 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging | --validator-rename");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
@@ -452,6 +497,8 @@ int main (int argc, char** argv)
             testStereoSplit ();
         else if (selection == "--sample-staging")
             testSampleStaging ();
+        else if (selection == "--validator-rename")
+            testValidatorRename ();
         else
             require (false, "Unknown test selection: " + selection);
     }

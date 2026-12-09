@@ -1,5 +1,6 @@
 #include "RenameDialogComponent.h"
 #include "../../Theme/A8ColourIds.h"
+#include "../../../Assimil8or/Fixer/FixerHelpers.h"
 
 RenameDialogContent::RenameDialogContent (juce::File oldFile, int maxNameLength, std::function<void (bool)> theDoneCallback)
 {
@@ -35,18 +36,24 @@ void RenameDialogContent::doRename (juce::File oldFile)
     auto newFile { oldFile.getParentDirectory ().getChildFile (newNameEditor.getText ().trim ()) };
     addExtensionIfNeeded (oldFile, newFile);
 
-    // try to do rename
-    if (oldFile.moveFileTo (newFile) == true)
+    // try to do rename. a sample's presets are given its new name
+    juce::String error;
+    if (oldFile.isDirectory ())
     {
-        closeDialog (true);
+        if (! oldFile.moveFileTo (newFile))
+            error = "Unable to rename '" + oldFile.getFileName () + "' to '" + newFile.getFileName () + "'";
     }
     else
     {
-        // rename failed
-        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Rename Failed",
-                                                "Unable to rename '" + oldFile.getFileName () + "' to '" + newFile.getFileName () + "'", {}, nullptr,
-                                                juce::ModalCallbackFunction::create ([] (int) {}));
+        error = FixerHelpers::renameSample (oldFile, newFile);
     }
+
+    if (error.isNotEmpty ())
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Rename Failed", error, {}, nullptr,
+                                                juce::ModalCallbackFunction::create ([] (int) {}));
+    // the sample can be renamed with some of its presets not saved
+    if (! oldFile.exists ())
+        closeDialog (true);
 }
 
 void RenameDialogContent::addExtensionIfNeeded (juce::File oldFile, juce::File newFile)
