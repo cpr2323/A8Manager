@@ -920,7 +920,9 @@ void Assimil8orEditorComponent::exportPresetSettingsAndSamples ()
                      if (sampleProperties.getStatus () == SampleStatus::exists)
                          sampleFiles.emplace (sampleFolder.getChildFile (sampleProperties.getName ()));
                 }
-            PresetArchive::exportArchive (exportContainerFile, presetProperties.getValueTree (), sampleFiles);
+            if (! PresetArchive::exportArchive (exportContainerFile, presetProperties.getValueTree (), sampleFiles))
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Export Failed", "Unable to write '" + exportContainerFile.getFullPathName () + "'", {}, nullptr,
+                                                        juce::ModalCallbackFunction::create ([] (int) {}));
         }
     }, nullptr);
 }
@@ -969,15 +971,17 @@ void Assimil8orEditorComponent::importPresetSettingsAndSamples ()
 
             auto sampleFolder { juce::File (appProperties.getMostRecentFolder ()) };
 
-            // samples are extracted into the current preset folder, overwriting if necessary
-            PresetArchive::importArchive (importContainerFile, sampleFolder, true, [this] (juce::ValueTree importedPresetVT)
+            // samples are extracted into the current preset folder. one already there is never replaced, as other presets may use it
+            const auto importError { PresetArchive::importArchive (importContainerFile, sampleFolder, [this] (juce::ValueTree importedPresetVT)
             {
                 // change the imported Preset Id to the current Preset Id
                 PresetProperties importedPresetProperties (importedPresetVT, PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
                 importedPresetProperties.setId (presetProperties.getId (), false);
                 // copy imported preset to current preset
                 PresetProperties::copyTreeProperties (importedPresetProperties.getValueTree (), presetProperties.getValueTree ());
-            });
+            }) };
+            if (importError.isNotEmpty ())
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Import Failed", importError, {}, nullptr, juce::ModalCallbackFunction::create ([] (int) {}));
         }
     }, nullptr);
 }

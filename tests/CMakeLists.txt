@@ -6,6 +6,7 @@ target_sources(A8ManagerRegressionTests PRIVATE
     RegressionTests.cpp
     ../Source/Assimil8or/Assimil8orPreset.cpp
     ../Source/Assimil8or/FileTypeHelpers.cpp
+    ../Source/Assimil8or/PresetArchive.cpp
     ../Source/Assimil8or/Audio/AudioManager.cpp
     ../Source/Assimil8or/Preset/ChannelProperties.cpp
     ../Source/Assimil8or/Preset/ParameterPresetListProperties.cpp
@@ -34,4 +35,5 @@ target_link_libraries(A8ManagerRegressionTests PRIVATE
 add_test(NAME ParserCvRegression COMMAND A8ManagerRegressionTests --parser-cv)
 add_test(NAME StereoSplitRegression COMMAND A8ManagerRegressionTests --stereo-split)
 add_test(NAME SampleStagingRegression COMMAND A8ManagerRegressionTests --sample-staging)
-set_tests_properties(ParserCvRegression StereoSplitRegression SampleStagingRegression PROPERTIES TIMEOUT 60)
+add_test(NAME PresetArchiveRegression COMMAND A8ManagerRegressionTests --preset-archive)
+set_tests_properties(ParserCvRegression StereoSplitRegression SampleStagingRegression PresetArchiveRegression PROPERTIES TIMEOUT 60)

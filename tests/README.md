@@ -22,10 +22,10 @@ such as Visual Studio. Tests are disabled by default; normal application builds
 are unchanged. The probes were verified on macOS and Windows (Visual Studio); Linux
 has not been verified. They do not open an application window or audio device.
 
-CTest registers three tests, each with a 60-second timeout. Use `ctest --test-dir
+CTest registers four tests, each with a 60-second timeout. Use `ctest --test-dir
 cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` /
-`-R StereoSplitRegression` / `-R SampleStagingRegression` to select one test. Failed checks return a nonzero exit
-code, including in Release builds.
+`-R StereoSplitRegression` / `-R SampleStagingRegression` / `-R PresetArchiveRegression`
+to select one test. Failed checks return a nonzero exit code, including in Release builds.
 
 - **ParserCvRegression:** unknown parameters at global, preset, channel, and zone
   scopes produce diagnostics without losing the scope of subsequent known
@@ -58,3 +58,11 @@ uncopied. Merely checking output file existence and length would miss it.
   when its path is spelled with different case. These cases caught source files being
   deleted and in-place conversions being truncated in the logic that
   `EditManager::assignSamples()` used before.
+- **PresetArchiveRegression:** calls `PresetArchive::exportArchive()` and
+  `PresetArchive::importArchive()`, which the editor's export and import of
+  settings and samples use, with generated WAVs in a unique temporary folder.
+  Checks that exporting over an existing file replaces it (the archive has the
+  same size as one written to a new file) rather than appending to it, that an
+  import into a folder that already has a different sample of the same name
+  extracts nothing, replaces nothing, and imports no preset, and that an import
+  where the sample already there is the same file goes ahead.

@@ -1,5 +1,6 @@
 #include "Assimil8or/Assimil8orPreset.h"
 #include "Assimil8or/Audio/AudioManager.h"
+#include "Assimil8or/PresetArchive.h"
 #include "Assimil8or/Preset/ParameterPresetsSingleton.h"
 #include "oolib/Debug/DebugLog.h"
 #include <cmath>
@@ -436,6 +437,53 @@ namespace
         }
         require (failures == 0, juce::String (failures) + " sample staging test(s) failed");
     }
+
+    void testPresetArchive ()
+    {
+        // the editor's export and import of a preset's settings and samples as a zip file
+        const auto root { juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("A8ManagerPresetArchive", "") };
+        struct RemoveRoot { juce::File root; ~RemoveRoot () { root.deleteRecursively (); } } removeRoot { root };
+        const auto presetFolder { root.getChildFile ("Presets") };
+        const auto otherFolder { root.getChildFile ("Other") };
+        require (presetFolder.createDirectory () && otherFolder.createDirectory (), "could not create the test folders");
+        writeWav (presetFolder.getChildFile ("a.wav"), 16, 1);
+        writeWav (presetFolder.getChildFile ("b.wav"), 16, 1, 0.02f);
+        Assimil8orPreset parser;
+        parser.parse ({ "Preset 1 :", "  Name : Archive", "  Channel 1 :", "    Zone 1 :", "      Sample : a.wav", "  Channel 2 :", "    Zone 1 :", "      Sample : b.wav" });
+        const auto presetVT { parser.getPresetVT ().createCopy () };
+        const std::set<juce::File> sampleFiles { presetFolder.getChildFile ("a.wav"), presetFolder.getChildFile ("b.wav") };
+
+        const auto archiveFile { root.getChildFile ("export.zip") };
+        require (PresetArchive::exportArchive (archiveFile, presetVT, sampleFiles), "the archive should be written");
+        const auto archiveSize { archiveFile.getSize () };
+
+        // the file chooser asks before an existing file is replaced. it is replaced, not appended to
+        require (archiveFile.replaceWithText (juce::String::repeatedString ("x", 4096)), "could not write over export.zip");
+        require (PresetArchive::exportArchive (archiveFile, presetVT, sampleFiles), "the archive should be written over the old file");
+        require (archiveFile.getSize () == archiveSize && ! archiveFile.loadFileAsString ().startsWith ("xxxx"),
+                 "the old file should be replaced, not appended to. it has " + juce::String (archiveFile.getSize ()) + " bytes instead of " + juce::String (archiveSize));
+        require (root.getNumberOfChildFiles (juce::File::findFiles) == 1, "the temporary files should be removed");
+
+        // a different a.wav is already there. other presets may use it, so nothing is imported
+        writeWav (otherFolder.getChildFile ("a.wav"), 16, 1, 0.07f);
+        const auto otherSample { contentsOf (otherFolder.getChildFile ("a.wav")) };
+        auto numPresets { 0 };
+        auto onPreset = [&numPresets] (juce::ValueTree importedVT)
+        {
+            ++numPresets;
+            require (PresetProperties (importedVT, PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no).getName () == "Archive", "the exported preset should be imported");
+        };
+        const auto refusal { PresetArchive::importArchive (archiveFile, otherFolder, onPreset) };
+        require (refusal.contains ("a.wav") && numPresets == 0, "the import should be refused, naming a.wav");
+        require (contentsOf (otherFolder.getChildFile ("a.wav")) == otherSample && ! otherFolder.getChildFile ("b.wav").exists (), "nothing should be extracted or replaced");
+
+        // the same a.wav already there is kept, and the import goes ahead
+        require (presetFolder.getChildFile ("a.wav").copyFileTo (otherFolder.getChildFile ("a.wav")), "could not copy a.wav");
+        require (PresetArchive::importArchive (archiveFile, otherFolder, onPreset).isEmpty () && numPresets == 1, "the import should work");
+        require (contentsOf (otherFolder.getChildFile ("b.wav")) == contentsOf (presetFolder.getChildFile ("b.wav")), "b.wav should be extracted");
+        require (otherFolder.getNumberOfChildFiles (juce::File::findDirectories) == 0, "the temporary folder should be removed");
+        std::cout << "PASS: an export replaces an existing zip, and an import never replaces a sample\n";
+    }
 }
 
 int main (int argc, char** argv)
@@ -444,7 +492,7 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging | --preset-archive");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
@@ -452,6 +500,8 @@ int main (int argc, char** argv)
             testStereoSplit ();
         else if (selection == "--sample-staging")
             testSampleStaging ();
+        else if (selection == "--preset-archive")
+            testPresetArchive ();
         else
             require (false, "Unknown test selection: " + selection);
     }
