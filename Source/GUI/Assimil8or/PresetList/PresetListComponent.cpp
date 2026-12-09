@@ -437,8 +437,8 @@ void PresetListComponent::pastePreset (int presetNumber)
         }
     };
 
-    auto [thisPresetNumber, thisPresetExists, presetName] { presetInfoList [static_cast<size_t> (lastSelectedPresetIndex)] };
-    if (thisPresetExists)
+    // the preset pasted over, not the one selected in the list, which can be another
+    if (getPresetFile (presetNumber).existsAsFile ())
     {
         juce::AlertWindow::showOkCancelBox (juce::AlertWindow::WarningIcon, "OVERWRITE PRESET", "Are you sure you want to overwrite '" + FileTypeHelpers::getPresetFileName (presetNumber) + "'", "YES", "NO", nullptr,
             juce::ModalCallbackFunction::create ([doPaste] (int option)
