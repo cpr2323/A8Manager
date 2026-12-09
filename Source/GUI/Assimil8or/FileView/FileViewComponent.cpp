@@ -398,10 +398,11 @@ void FileViewComponent::listBoxItemClicked (int row, [[maybe_unused]] const juce
                                                                                          {
                                                                                              if (option == 0) // no
                                                                                                  return;
-                                                                                             if (! directoryEntry.deleteFile ())
-                                                                                             {
-                                                                                                // TODO handle delete error
-                                                                                             }
+                                                                                             // to the trash, as files are, with what is in it. deleteFile only removed empty folders, for good
+                                                                                             if (! directoryEntry.moveToTrash ())
+                                                                                                 juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "DELETE FOLDER",
+                                                                                                                                         "Unable to move the folder '" + directoryEntry.getFileName () + "' to the trash", {}, nullptr,
+                                                                                                                                         juce::ModalCallbackFunction::create ([] (int) {}));
                                                                                          }));
             });
             pm.showMenuAsync ({});
