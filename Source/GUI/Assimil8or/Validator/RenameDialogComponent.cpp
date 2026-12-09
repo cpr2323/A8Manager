@@ -49,7 +49,7 @@ void RenameDialogContent::doRename (juce::File oldFile)
     }
 }
 
-void RenameDialogContent::addExtensionIfNeeded (juce::File oldFile, juce::File newFile)
+void RenameDialogContent::addExtensionIfNeeded (juce::File oldFile, juce::File& newFile)
 {
     // if the filename entered is not a directory, and does not have an extension, then get the extension from the old file name
     if (! oldFile.isDirectory () && newFile.getFileExtension () == "")
