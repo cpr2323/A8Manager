@@ -60,6 +60,8 @@ private:
     void movePresetDown (int row);
     void requestPresetCheck ();
     void swapPresets (int fromRow, int toRow);
+    // the preset being edited moved to presetFile: the editor, the list's selection, and saving follow it there
+    void followMovedPreset (juce::File presetFile, int presetNumber, int row);
     void pastePreset (int presetNumber);
 
     void resized () override;
