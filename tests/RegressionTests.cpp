@@ -1,5 +1,6 @@
 #include "Assimil8or/Assimil8orPreset.h"
 #include "Assimil8or/Audio/AudioManager.h"
+#include "Assimil8or/FileTypeHelpers.h"
 #include "Assimil8or/Preset/ParameterPresetsSingleton.h"
 #include "oolib/Debug/DebugLog.h"
 #include <cmath>
@@ -54,6 +55,22 @@ namespace
         PresetProperties cleanPreset (parser.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
         require (cleanPreset.getId () == 3 && cleanPreset.getName () == "Clean", "Parsing did not recover after malformed CV");
         std::cout << "PASS: parser/CV (all scopes, 100 repeated parses, malformed CV, normalization)\n";
+    }
+
+    void testCardFileTypes ()
+    {
+        // the files the module, and the extended firmware, keep at the root of a card are system files for the validator
+        const auto card { juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Card") };
+        require (FileTypeHelpers::isPreferencesFile (card.getChildFile ("prefs.yml")) && FileTypeHelpers::isPreferencesFile (card.getChildFile ("PREFS.YML")),
+                 "prefs.yml should be the module's preferences");
+        require (FileTypeHelpers::isSoftwareFile (card.getChildFile ("app")) && FileTypeHelpers::isSoftwareFile (card.getChildFile ("APP")),
+                 "app should be the module's software");
+        require (FileTypeHelpers::isFirmwareExtensionFile (card.getChildFile ("ext-60f0b9667155518f.bin")) && FileTypeHelpers::isFirmwareExtensionFile (card.getChildFile ("EXT-0123.BIN")),
+                 "ext-<build id>.bin should be the extended firmware's extension");
+        require (! FileTypeHelpers::isSoftwareFile (card.getChildFile ("app.bin")) && ! FileTypeHelpers::isPreferencesFile (card.getChildFile ("prefs.txt")) &&
+                 ! FileTypeHelpers::isFirmwareExtensionFile (card.getChildFile ("next-1.bin")) && ! FileTypeHelpers::isFirmwareExtensionFile (card.getChildFile ("ext-1.wav")),
+                 "other files should not be taken for the card's own files");
+        std::cout << "PASS: the card's preferences, software, and firmware extension are recognised\n";
     }
 
     struct StereoFixture
@@ -444,10 +461,12 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --card-file-types | --stereo-split | --sample-staging");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
+        else if (selection == "--card-file-types")
+            testCardFileTypes ();
         else if (selection == "--stereo-split")
             testStereoSplit ();
         else if (selection == "--sample-staging")

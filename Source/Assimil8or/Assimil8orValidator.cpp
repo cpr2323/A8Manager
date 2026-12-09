@@ -359,6 +359,21 @@ std::tuple<uint64_t, std::optional<std::map<juce::String, uint64_t>>> Assimil8or
         validatorResultProperties.update (ValidatorResultProperties::ResultTypeInfo, "System, Last Preset", false);
         return {};
     }
+    else if (FileTypeHelpers::isPreferencesFile (file))
+    {
+        validatorResultProperties.update (ValidatorResultProperties::ResultTypeInfo, "System, Preferences", false);
+        return {};
+    }
+    else if (FileTypeHelpers::isSoftwareFile (file))
+    {
+        validatorResultProperties.update (ValidatorResultProperties::ResultTypeInfo, "System, Software", false);
+        return {};
+    }
+    else if (FileTypeHelpers::isFirmwareExtensionFile (file))
+    {
+        validatorResultProperties.update (ValidatorResultProperties::ResultTypeInfo, "System, Firmware Extension", false);
+        return {};
+    }
     else if (FileTypeHelpers::isMidiSetupFile (file))
     {
         validatorResultProperties.update (ValidatorResultProperties::ResultTypeInfo, "System, Midi Setup", false);

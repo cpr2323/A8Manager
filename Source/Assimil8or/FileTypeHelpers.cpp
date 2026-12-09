@@ -31,6 +31,22 @@ namespace FileTypeHelpers
         return file.getFileName ().toLowerCase () == kLastPresetFileName;
     }
 
+    bool isPreferencesFile (juce::File file)
+    {
+        return file.getFileName ().toLowerCase () == kPreferencesFileName;
+    }
+
+    bool isSoftwareFile (juce::File file)
+    {
+        return file.getFileName ().toLowerCase () == kSoftwareFileName;
+    }
+
+    bool isFirmwareExtensionFile (juce::File file)
+    {
+        return file.getFileExtension ().toLowerCase () == kFirmwareExtensionFileExtension &&
+               file.getFileNameWithoutExtension ().toLowerCase ().startsWith (kFirmwareExtensionFileNamePrefix);
+    }
+
     bool isSystemFile (juce::File file)
     {
         return isFolderPrefsFile (file) || isLastFolderFile (file) || isLastPresetFile (file) || isMidiSetupFile (file);

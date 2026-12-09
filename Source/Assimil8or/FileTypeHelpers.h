@@ -9,6 +9,12 @@ namespace FileTypeHelpers
     const juce::String kFolderPrefsFileName { "folderprefs.yml" };
     const juce::String kLastFolderFileName { "lastfolder.yml" };
     const juce::String kLastPresetFileName { "lastpreset.yml" };
+    // files at the root of a card: the module's preferences, its software, and the extension the extended firmware
+    // (Tallent Edition) loads, ext-<build id>.bin
+    const juce::String kPreferencesFileName { "prefs.yml" };
+    const juce::String kSoftwareFileName { "app" };
+    const juce::String kFirmwareExtensionFileNamePrefix { "ext-" };
+    const juce::String kFirmwareExtensionFileExtension { ".bin" };
     const juce::String kPresetFileNamePrefix { "prst" };
     const auto kPresetFileNameLen { 7 };
     const auto kPresetFileNumberOffset { 4 };
@@ -31,6 +37,9 @@ namespace FileTypeHelpers
     bool isFolderPrefsFile (juce::File file);
     bool isLastFolderFile (juce::File file);
     bool isLastPresetFile (juce::File file);
+    bool isPreferencesFile (juce::File file);
+    bool isSoftwareFile (juce::File file);
+    bool isFirmwareExtensionFile (juce::File file);
     bool isSystemFile (juce::File file);
     bool isMidiSetupFile (juce::File file);
     bool isAudioFile (juce::File file);

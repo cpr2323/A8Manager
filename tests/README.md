@@ -22,8 +22,8 @@ such as Visual Studio. Tests are disabled by default; normal application builds
 are unchanged. The probes were verified on macOS and Windows (Visual Studio); Linux
 has not been verified. They do not open an application window or audio device.
 
-CTest registers three tests, each with a 60-second timeout. Use `ctest --test-dir
-cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` /
+CTest registers four tests, each with a 60-second timeout. Use `ctest --test-dir
+cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` / `-R CardFileTypesRegression` /
 `-R StereoSplitRegression` / `-R SampleStagingRegression` to select one test. Failed checks return a nonzero exit
 code, including in Release builds.
 
@@ -33,6 +33,10 @@ code, including in Release builds.
   transition. Checks `CV A` to `0A` normalization for Zones CV, `CV B` to `0B`
   normalization in CV/amount formatting, a missing CV/amount delimiter, and error
   reset/recovery on the next parse.
+- **CardFileTypesRegression:** checks that `FileTypeHelpers` recognises the files at the
+  root of a card that the validator reports as system files: the module's `prefs.yml`
+  and `app`, and the extended firmware's `ext-<build id>.bin`, in any case, and not
+  other files with similar names.
 - **StereoSplitRegression:** generates 16-bit and 24-bit, 48 kHz stereo WAVs with
   different left/right signals and 8,193 samples per channel, then calls
   `AudioManager::splitStereoIntoTwoMono()`. Checks both mono outputs' channel
