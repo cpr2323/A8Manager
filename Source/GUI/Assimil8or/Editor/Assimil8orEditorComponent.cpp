@@ -606,7 +606,8 @@ void Assimil8orEditorComponent::init (juce::ValueTree rootPropertiesVT)
             });
             toolsMenu.addItem ("Revert", true, false, [this, channelIndex] ()
             {
-                channelProperties [static_cast<size_t> (channelIndex)].copyFrom (unEditedPresetProperties.getValueTree ());
+                // the same channel of the unedited preset. given the whole preset, copyFrom would read its first channel
+                channelProperties [static_cast<size_t> (channelIndex)].copyFrom (unEditedPresetProperties.getChannelVT (channelIndex));
             });
             toolsMenu.showMenuAsync ({});
         };

@@ -56,6 +56,29 @@ namespace
         std::cout << "PASS: parser/CV (all scopes, 100 repeated parses, malformed CV, normalization)\n";
     }
 
+    void testChannelRevert ()
+    {
+        // the channel tools' Revert copies the channel from the unedited preset into the edited one. it must be the same
+        // channel: given the whole preset, ChannelProperties reads the first channel in it, so every channel got channel 1's
+        Assimil8orPreset unedited;
+        unedited.parse ({ "Preset 1 :", "  Channel 1 :", "    Pitch : -3.50", "    Zone 1 :", "      Sample : a.wav",
+                          "  Channel 3 :", "    Pitch : -1.50", "    Zone 1 :", "      Sample : c.wav" });
+        require (unedited.getParseErrorsVT ().getNumChildren () == 0, "The unedited preset did not parse cleanly");
+        PresetProperties uneditedPreset (unedited.getPresetVT (), PresetProperties::WrapperType::client, PresetProperties::EnableCallbacks::no);
+
+        PresetProperties editedPreset;
+        PresetProperties::copyTreeProperties (unedited.getPresetVT (), editedPreset.getValueTree ());
+        for (auto channelIndex { 0 }; channelIndex < 8; ++channelIndex)
+            ChannelProperties (editedPreset.getChannelVT (channelIndex), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no).setPitch (4.0, false);
+
+        ChannelProperties editedThirdChannel (editedPreset.getChannelVT (2), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+        editedThirdChannel.copyFrom (uneditedPreset.getChannelVT (2));
+        ChannelProperties editedFirstChannel (editedPreset.getChannelVT (0), ChannelProperties::WrapperType::client, ChannelProperties::EnableCallbacks::no);
+        require (juce::exactlyEqual (editedThirdChannel.getPitch (), -1.5), "Revert should put back channel 3's own settings, not channel 1's. its pitch is " + juce::String (editedThirdChannel.getPitch ()));
+        require (juce::exactlyEqual (editedFirstChannel.getPitch (), 4.0), "Revert should leave the other channels as they are");
+        std::cout << "PASS: channel Revert puts back the channel's own settings\n";
+    }
+
     struct StereoFixture
     {
         // JUCE generates a unique path in the system temporary directory.
@@ -444,10 +467,12 @@ int main (int argc, char** argv)
     auto result { 0 };
     try
     {
-        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --stereo-split | --sample-staging");
+        require (argc == 2, "Usage: A8ManagerRegressionTests --parser-cv | --channel-revert | --stereo-split | --sample-staging");
         const juce::String selection { argv[1] };
         if (selection == "--parser-cv")
             testParserAndCv ();
+        else if (selection == "--channel-revert")
+            testChannelRevert ();
         else if (selection == "--stereo-split")
             testStereoSplit ();
         else if (selection == "--sample-staging")

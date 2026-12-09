@@ -22,9 +22,10 @@ such as Visual Studio. Tests are disabled by default; normal application builds
 are unchanged. The probes were verified on macOS and Windows (Visual Studio); Linux
 has not been verified. They do not open an application window or audio device.
 
-CTest registers three tests, each with a 60-second timeout. Use `ctest --test-dir
+CTest registers four tests, each with a 60-second timeout. Use `ctest --test-dir
 cmake_build -C Debug -V` for detailed output or add `-R ParserCvRegression` /
-`-R StereoSplitRegression` / `-R SampleStagingRegression` to select one test. Failed checks return a nonzero exit
+`-R ChannelRevertRegression` / `-R StereoSplitRegression` / `-R SampleStagingRegression`
+to select one test. Failed checks return a nonzero exit
 code, including in Release builds.
 
 - **ParserCvRegression:** unknown parameters at global, preset, channel, and zone
@@ -33,6 +34,9 @@ code, including in Release builds.
   transition. Checks `CV A` to `0A` normalization for Zones CV, `CV B` to `0B`
   normalization in CV/amount formatting, a missing CV/amount delimiter, and error
   reset/recovery on the next parse.
+- **ChannelRevertRegression:** the copy the channel tools' Revert makes, from the
+  same channel of the unedited preset. Checks that reverting channel 3 puts back
+  channel 3's settings, not channel 1's, and leaves the other channels' edits.
 - **StereoSplitRegression:** generates 16-bit and 24-bit, 48 kHz stereo WAVs with
   different left/right signals and 8,193 samples per channel, then calls
   `AudioManager::splitStereoIntoTwoMono()`. Checks both mono outputs' channel
